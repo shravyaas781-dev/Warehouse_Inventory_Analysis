@@ -4,6 +4,7 @@ kafka-data/
 grafana-data/
 .env
 *.pid
+.worktrees/
 __pycache__/
 *.py[cod]
 .mypy_cache/
