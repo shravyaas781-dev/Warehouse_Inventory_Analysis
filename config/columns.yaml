@@ -1,0 +1,55 @@
+# config/columns.yaml
+# ─────────────────────
+# Per-dataset column-name mapping.
+# Edit this file if downloaded CSV headers differ from the expected names.
+# calibrate.py reads this before accessing any column; it fails loudly on a mismatch.
+
+# Dataset file discovery — calibrate.py probes these in order and uses the first found.
+dataset_files:
+  zepto:
+    - "data/raw/zepto_inventory.csv"     # canonical name
+    - "data/raw/zepto_v2.csv"            # available in repo
+    - "data/raw/zepto_v1.xlsx"           # xlsx fallback (also v2-compatible schema)
+  india_retail:
+    - "data/raw/india_retail_sales.csv"  # canonical name
+    - "data/raw/sales_data.csv"          # available in repo
+  uci:
+    - "data/raw/online_retail_ii.csv"    # already converted from xlsx
+
+zepto:
+  # Zepto Inventory Dataset (Kaggle) — actual headers from zepto_v2.csv / zepto_v1.xlsx
+  product_name:       "name"
+  category:           "Category"
+  mrp_inr:            "mrp"
+  selling_price_inr:  "discountedSellingPrice"
+  discount_percent:   "discountPercent"
+  available_quantity: "availableQuantity"
+  out_of_stock:       "outOfStock"
+  weight_gms:         "weightInGms"
+
+india_retail:
+  # India Retail Sales / sales_data.csv — actual headers
+  order_id:      "Order_ID"
+  date:          "Order_Date"
+  customer_id:   "Customer_ID"
+  region:        "Region"
+  city:          "City"
+  category:      "Category"
+  quantity:      "Quantity"
+  unit_price:    "Unit_Price_INR"
+  discount:      "Discount"
+  sales:         "Sales_INR"
+  profit:        "Profit_INR"
+  channel:       "Channel"
+  payment:       "Payment_Method"
+
+uci:
+  # UCI Online Retail II — actual headers in data/raw/online_retail_ii.csv
+  invoice:       "Invoice"       # already correct after xlsx_to_csv
+  stock_code:    "StockCode"
+  description:   "Description"
+  quantity:      "Quantity"
+  invoice_date:  "InvoiceDate"
+  price:         "UnitPrice"     # older UCI format uses UnitPrice, not Price
+  customer_id:   "CustomerID"    # no space — "Customer ID" is the newer format
+  country:       "Country"
