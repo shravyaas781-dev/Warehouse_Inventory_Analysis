@@ -1,0 +1,60 @@
+# config/agents.yaml
+# ────────────────────
+# Agent guardrails, budgets, and limits for the agentic layer (AGENTS.md §6.3).
+# All monetary values in rupees (INR).
+# Values marked [ASSUMPTION] are not estimated from data; list them in README.
+
+guardrails:
+  # Maximum units per replenishment proposal (per key per action)
+  # [ASSUMPTION] = 3 × order-up-to level; computed at startup from params.json
+  max_order_units_multiplier: 3.0
+
+  # Maximum rupees per single proposal (INR)
+  # [ASSUMPTION] proxy cost = selling_price × COST_RATIO
+  cost_ratio: 0.7           # [ASSUMPTION]
+  auto_approve_limit_inr: 50000   # proposals above this need human approval
+
+  # Per-day budget (INR) — kills further actions when exhausted
+  budget_inr_per_day: 500000      # [ASSUMPTION]
+
+  # Per-(sku, alert_type) cooldown to prevent proposal floods
+  cooldown_sim_days: 2            # [ASSUMPTION]
+
+  # Minimum triage confidence to act (0.0–1.0)
+  min_confidence: 0.6             # [ASSUMPTION]
+
+  # Transfer constraint: source hub must not drop below its own reorder point
+  transfer_safety: true
+
+  # Kill switch (overrides AGENTS_ENABLED env var if set to false here)
+  enabled: true
+  dry_run: false   # set true to record proposals without executing
+
+orchestrator:
+  # Incident grouping window (seconds of wall-clock time)
+  incident_window_seconds: 30   # [ASSUMPTION]
+
+  # ReAct loop limits
+  max_steps_lean: 1    # lean mode: single structured call
+  max_steps_full: 4    # full mode: separate role calls
+
+  # Approve timeout: proposals expire after this many seconds
+  approval_timeout_s: 3600      # [ASSUMPTION]
+
+  # Verifier checks after this many simulated days
+  verify_after_days: 3          # [ASSUMPTION]
+
+memory:
+  # Maximum lessons to inject into a prompt
+  max_items: 5                  # [ASSUMPTION]
+
+analyst:
+  # Row limit for run_readonly_sql tool
+  sql_row_limit: 1000
+  sql_timeout_s: 10
+
+token_budget:
+  # Per-incident token cap (lean mode)
+  incident_token_cap: 6000      # [ASSUMPTION]
+  # Soft cap fraction of LLM_TPD (rolling 24h)
+  tpd_soft_cap_fraction: 0.75
