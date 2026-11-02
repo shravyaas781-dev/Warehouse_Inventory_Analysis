@@ -1,0 +1,18 @@
+# config/scenarios/baseline_train.yaml
+# ──────────────────────────────────────
+# Baseline training run: no injected anomalies, no fault injection.
+# Used for training the Isolation Forest and demand forecaster.
+# AGENTS.md §6.2 — seed 1, virtual clock.
+#
+# Run with:
+#   make dataset-run SCENARIOS=config/scenarios/baseline_train.yaml SEED=1 RUN=baseline_train
+
+meta:
+  name: baseline_train
+  seed: 1
+  clock: virtual
+  fault_injection: false   # --clean flag
+  min_sim_days: 300        # ensures enough history per key (MIN_TRAIN_WINDOWS)
+
+# No scenario instances — purely baseline demand
+instances: []

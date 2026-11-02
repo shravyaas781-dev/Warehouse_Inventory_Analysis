@@ -1,0 +1,34 @@
+# config/scenarios/demo.yaml
+# ───────────────────────────
+# Short scripted live demo scenario.
+# Runs on the wall clock with ACTIVE_SKUS=50 for a fast, visible demo.
+# AGENTS.md §5.5.5 — "short scripted live demo"
+#
+# Run with:
+#   make shaper  (uses SCENARIOS=config/scenarios/demo.yaml by default)
+# or:
+#   make simulate  (--source local, no Connect needed)
+
+meta:
+  name: demo
+  seed: 42
+  clock: wall          # real-time pacing for live demo
+  fault_injection: true
+  active_skus: 50
+  duration_s: 900      # 15-minute demo
+
+instances:
+  # Festive burst at ~2 min — triggers consumer lag demo
+  - type: festive
+    start_s: 120
+    duration_s: 180
+
+  # SKU spike at ~6 min — should trigger ABNORMAL_OUTFLOW + ML_ANOMALY
+  - type: sku-spike
+    start_s: 360
+    duration_s: 120
+
+  # Supply disruption at ~9 min — shows predicted stock-out
+  - type: supply-disruption
+    start_s: 540
+    duration_s: 240

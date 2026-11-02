@@ -1,0 +1,48 @@
+# config/scenarios/test_mix.yaml
+# ────────────────────────────────
+# Held-out test run with labelled anomalies and disruptions.
+# AGENTS.md §6.2 — seed 3, virtual clock.
+# Labels are written ONLY to data/truth/scenario_labels.jsonl.
+#
+# Run with:
+#   make dataset-run SCENARIOS=config/scenarios/test_mix.yaml SEED=3 RUN=test_mix
+
+meta:
+  name: test_mix
+  seed: 3
+  clock: virtual
+  fault_injection: true
+  min_sim_days: 300
+
+# Labelled anomaly and disruption instances
+# Targets omitted → chosen by the seeded RNG
+instances:
+  # One SKU spike — anomaly label: interval + key
+  - type: sku-spike
+    start_s: 3600      # 60 simulated days in (at SIM_DAY_SECONDS=60)
+    duration_s: 180
+
+  # Write-off burst — anomaly label: interval + key
+  - type: writeoff-burst
+    start_s: 10800
+    duration_s: 120
+
+  # Supply disruption — disruption label: interval + hub
+  - type: supply-disruption
+    start_s: 18000
+    duration_s: 600
+
+  # Festive surge — known surge label (reported separately, not as anomaly)
+  - type: festive
+    start_s: 28800
+    duration_s: 300
+
+  # Second SKU spike at a different key
+  - type: sku-spike
+    start_s: 43200
+    duration_s: 240
+
+  # Second write-off burst
+  - type: writeoff-burst
+    start_s: 57600
+    duration_s: 180

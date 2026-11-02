@@ -1,0 +1,44 @@
+# config/scenarios/agent_eval.yaml
+# ──────────────────────────────────
+# Smaller controlled scenarios for the agent A/B evaluation runs.
+# AGENTS.md §6.3 — ~6 incidents, multiple seeds.
+# Wall-clock mode with larger SIM_DAY_SECONDS so LLM latency is small relative
+# to a simulated day. Run with ACTIVE_SKUS=50.
+#
+# Run with:
+#   make agent-eval
+
+meta:
+  name: agent_eval
+  seed: 42
+  clock: wall
+  fault_injection: false   # --clean for clean A/B comparison
+  active_skus: 50
+  sim_day_seconds: 600     # [ASSUMPTION] keeps decision latency < 1 sim-day
+  duration_s: 7200         # 2 hours wall-clock
+
+# Six incidents covering each type (AGENTS.md §6.3)
+instances:
+  - type: supply-disruption
+    start_s: 300
+    duration_s: 600
+
+  - type: sku-spike
+    start_s: 1200
+    duration_s: 180
+
+  - type: festive
+    start_s: 2400
+    duration_s: 300
+
+  - type: writeoff-burst
+    start_s: 3600
+    duration_s: 120
+
+  - type: supply-disruption
+    start_s: 4800
+    duration_s: 600
+
+  - type: sku-spike
+    start_s: 6000
+    duration_s: 240

@@ -1,0 +1,17 @@
+# config/scenarios/baseline_val.yaml
+# ─────────────────────────────────────
+# Baseline validation run: no injected anomalies, no fault injection.
+# Used for threshold selection (anomaly FPR target) and residual tables.
+# AGENTS.md §6.2 — seed 2, virtual clock.
+#
+# Run with:
+#   make dataset-run SCENARIOS=config/scenarios/baseline_val.yaml SEED=2 RUN=baseline_val
+
+meta:
+  name: baseline_val
+  seed: 2
+  clock: virtual
+  fault_injection: false   # --clean flag
+  min_sim_days: 300
+
+instances: []
