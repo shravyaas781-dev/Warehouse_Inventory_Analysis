@@ -3,15 +3,19 @@ src/common/models.py
 ─────────────────────
 Pydantic v2 models for every message type in the pipeline.
 
-  InventoryEvent  – published to inventory-events topic
-  Alert           – published to inventory-alerts topic
+  InventoryEvent  – published to inventory-events topic (Avro)
+  Alert           – published to inventory-alerts topic (JSON)
+  FeatureMessage  – published to inventory-features topic (JSON)
   DLQEnvelope     – wraps a bad message sent to inventory-dlq
 
 All models use strict JSON serialisation (datetime → ISO-8601 UTC string).
 Message key = "{warehouse_id}:{sku}" — never publish without a key.
+
+Schema source: AGENTS.md §5.1 and §6.2
 """
 from __future__ import annotations
 
+import zlib
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Literal, Optional
@@ -21,7 +25,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Enumerations
+# Enumerations  (AGENTS.md §5.1)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class EventType(str, Enum):
@@ -33,8 +37,9 @@ class EventType(str, Enum):
 
 
 class EventSource(str, Enum):
-    UCI_REPLAY = "UCI_REPLAY"
-    SIMULATOR  = "SIMULATOR"
+    """Source of the event as it enters inventory-events (AGENTS.md §5.1)."""
+    DATAGEN = "DATAGEN"   # OUTBOUND drawn from a Datagen tuple
+    SHAPER  = "SHAPER"    # everything the shaper derives (opening, returns, replenishment, etc.)
 
 
 class TransferDirection(str, Enum):
@@ -43,10 +48,13 @@ class TransferDirection(str, Enum):
 
 
 class AlertType(str, Enum):
-    LOW_STOCK       = "LOW_STOCK"
-    STOCKOUT_RISK   = "STOCKOUT_RISK"
+    LOW_STOCK        = "LOW_STOCK"
+    STOCKOUT_RISK    = "STOCKOUT_RISK"
     ABNORMAL_OUTFLOW = "ABNORMAL_OUTFLOW"
-    STALE_DATA      = "STALE_DATA"
+    STALE_DATA       = "STALE_DATA"
+    # ML alert types (origin = ML)
+    ML_ANOMALY       = "ML_ANOMALY"
+    ML_STOCKOUT_RISK = "ML_STOCKOUT_RISK"
 
 
 class AlertSeverity(str, Enum):
@@ -55,39 +63,48 @@ class AlertSeverity(str, Enum):
     CRITICAL = "critical"
 
 
+class AlertOrigin(str, Enum):
+    RULE = "RULE"
+    ML   = "ML"
+
+
 # ─────────────────────────────────────────────────────────────────────────────
-# InventoryEvent
+# InventoryEvent  (AGENTS.md §5.1)
 # ─────────────────────────────────────────────────────────────────────────────
+
+def _zone_from_sku(sku: str) -> str:
+    """Default zone computation: Z{crc32(sku) % 8} using zlib.crc32 for stability."""
+    return f"Z{zlib.crc32(sku.encode()) & 0xFFFFFFFF % 8}"
+
 
 class InventoryEvent(BaseModel):
     """
-    Published to the `inventory-events` topic.
-    Message key = f"{warehouse_id}:{sku}" (set by the producer).
+    Published to the `inventory-events` topic as Avro (fastavro schemaless).
+    Message key = f"{warehouse_id}:{sku}" — never publish without a key.
 
     Schema §5.1 (AGENTS.md).
     """
-    event_id:      str        = Field(..., description="UUID string")
-    event_time:    datetime   = Field(..., description="ISO-8601 UTC — rebased or original")
-    warehouse_id:  str        = Field(..., description="e.g. WH-01")
-    sku:           str        = Field(..., description="Upper-case product code")
-    event_type:    EventType
-    quantity:      int        = Field(..., description="Positive except ADJUSTMENT (may be signed)")
-    zone:          str        = Field(..., description="Z0-Z7 or RETURNS or OPENING or DOCK")
-    source:        EventSource
-
-    # UCI_REPLAY only
-    original_time: Optional[datetime] = Field(None, description="Original dataset timestamp")
+    event_id:     str      = Field(..., description="UUID string (uuid5 of run_id + sequence)")
+    event_time:   datetime = Field(..., description="ISO-8601 UTC — scheduled emission time")
+    warehouse_id: str      = Field(..., description="e.g. WH-BLR")
+    city:         Optional[str] = Field(None, description="City the demand came from")
+    channel:      Optional[str] = Field(None, description="Demand channel (Online, Offline, …)")
+    sku:          str      = Field(..., description="Upper-case slug product code")
+    event_type:   EventType
+    quantity:     int      = Field(..., description="Positive except ADJUSTMENT (may be signed)")
+    zone:         str      = Field(..., description="Z0-Z7 or RETURNS or OPENING or DOCK")
+    source:       EventSource
 
     # TRANSFER only
-    direction:   Optional[TransferDirection] = None
-    transfer_id: Optional[str]               = None
+    direction:    Optional[TransferDirection] = None
+    transfer_id:  Optional[str]              = None
 
     @field_validator("sku")
     @classmethod
     def sku_uppercase(cls, v: str) -> str:
         return v.upper()
 
-    @field_validator("event_time", "original_time", mode="before")
+    @field_validator("event_time", mode="before")
     @classmethod
     def ensure_utc(cls, v: object) -> object:
         if isinstance(v, datetime) and v.tzinfo is None:
@@ -126,23 +143,84 @@ class InventoryEvent(BaseModel):
             case _:
                 return 0
 
+    def to_avro_dict(self) -> dict:
+        """Convert to the dict format expected by fastavro schemaless_writer."""
+        return {
+            "event_id":     self.event_id,
+            "event_time":   int(self.event_time.timestamp() * 1000),  # millis
+            "warehouse_id": self.warehouse_id,
+            "city":         self.city,
+            "channel":      self.channel,
+            "sku":          self.sku,
+            "event_type":   self.event_type.value,
+            "quantity":     self.quantity,
+            "zone":         self.zone,
+            "source":       self.source.value,
+            "direction":    self.direction.value if self.direction else None,
+            "transfer_id":  self.transfer_id,
+        }
+
     def to_kafka_value(self) -> bytes:
+        """JSON-encode for non-Avro usage (e.g. internal tools)."""
         return self.model_dump_json(exclude_none=False).encode()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Alert
+# FeatureMessage  (AGENTS.md §6.2)
+# ─────────────────────────────────────────────────────────────────────────────
+
+class FeatureMessage(BaseModel):
+    """
+    Published to `inventory-features` (JSON) when a tumbling window closes.
+    One message per (warehouse_id, sku) per closed window.
+    Message key = f"{warehouse_id}:{sku}".
+    """
+    window_start:         datetime
+    window_end:           datetime
+    warehouse_id:         str
+    sku:                  str
+    outbound_units:       int
+    inbound_units:        int
+    return_units:         int
+    writeoff_units:       int
+    event_count:          int
+    stock_end:            int
+    ema_demand:           float
+    days_of_cover:        float
+    sliding_avg_outbound: float
+    lags_outbound:        list[int]   # previous 6 windows, most recent first
+    sim_weekday:          int         # 0 = Monday … 6 = Sunday
+
+    @field_validator("window_start", "window_end", mode="before")
+    @classmethod
+    def ensure_utc(cls, v: object) -> object:
+        if isinstance(v, datetime) and v.tzinfo is None:
+            return v.replace(tzinfo=timezone.utc)
+        return v
+
+    @property
+    def kafka_key(self) -> str:
+        return f"{self.warehouse_id}:{self.sku}"
+
+    def to_kafka_value(self) -> bytes:
+        return self.model_dump_json().encode()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Alert  (AGENTS.md §6)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class Alert(BaseModel):
     """
-    Published to `inventory-alerts` topic.
+    Published to `inventory-alerts` topic (JSON).
     Message key = sku.
+    Written to `alerts` table with origin = RULE or ML.
     """
-    ts:          datetime
+    ts:           datetime
     warehouse_id: str
     sku:          str
     alert_type:   AlertType
+    origin:       AlertOrigin = AlertOrigin.RULE
     severity:     AlertSeverity
     message:      str = ""
 
@@ -158,22 +236,21 @@ class Alert(BaseModel):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# DLQEnvelope
+# DLQEnvelope  (AGENTS.md §5.2)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class DLQEnvelope(BaseModel):
     """
     Wraps a bad/late message sent to `inventory-dlq`.
-    Original payload + error metadata live in Kafka message headers:
-      x-error, x-source-topic, x-source-partition, x-source-offset
+    Original bytes + error metadata live in Kafka message headers.
     The value field carries the raw original bytes as a UTF-8 string.
     """
-    raw_value:       str
-    error:           str
-    source_topic:    str
+    raw_value:        str
+    error:            str
+    source_topic:     str
     source_partition: int
-    source_offset:   int
-    received_at:     datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    source_offset:    int
+    received_at:      datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     def to_kafka_value(self) -> bytes:
         return self.model_dump_json().encode()

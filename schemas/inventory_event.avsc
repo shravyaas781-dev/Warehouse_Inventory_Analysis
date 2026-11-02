@@ -1,0 +1,43 @@
+{
+  "type": "record",
+  "name": "InventoryEvent",
+  "namespace": "inventory",
+  "fields": [
+    { "name": "event_id", "type": "string" },
+    {
+      "name": "event_time",
+      "type": { "type": "long", "logicalType": "timestamp-millis" }
+    },
+    { "name": "warehouse_id", "type": "string" },
+    { "name": "city", "type": ["null", "string"], "default": null },
+    { "name": "channel", "type": ["null", "string"], "default": null },
+    { "name": "sku", "type": "string" },
+    {
+      "name": "event_type",
+      "type": {
+        "type": "enum",
+        "name": "EventType",
+        "symbols": ["INBOUND", "OUTBOUND", "TRANSFER", "ADJUSTMENT", "DAMAGE"]
+      }
+    },
+    { "name": "quantity", "type": "int" },
+    { "name": "zone", "type": "string" },
+    {
+      "name": "source",
+      "type": {
+        "type": "enum",
+        "name": "Source",
+        "symbols": ["DATAGEN", "SHAPER"]
+      }
+    },
+    {
+      "name": "direction",
+      "type": [
+        "null",
+        { "type": "enum", "name": "Direction", "symbols": ["OUT", "IN"] }
+      ],
+      "default": null
+    },
+    { "name": "transfer_id", "type": ["null", "string"], "default": null }
+  ]
+}

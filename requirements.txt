@@ -1,15 +1,30 @@
-# Core
+# Core Kafka client
 confluent-kafka==2.6.1
 pydantic>=2.11.0,<3
 python-dotenv==1.0.1
 
+# Avro encoding (no Schema Registry)
+fastavro>=1.9.0
+
 # Database
 psycopg[binary]==3.2.4
 
-# Data / EDA (already installed)
+# Data / EDA
 pandas==3.0.6
 numpy==2.2.5
 matplotlib==3.11.2
+openpyxl>=3.1.0          # xlsx_to_csv.py — reads online_retail_II.xlsx
+
+# ML
+scikit-learn>=1.5.0
+joblib>=1.4.0
+pyarrow>=16.0.0           # Parquet for ml-export
+
+# YAML / config
+pyyaml>=6.0.1
+
+# Agents / LLM
+openai>=1.30.0            # openai SDK used for Groq via OpenAI-compat API
 
 # Logging
 structlog==25.3.0
